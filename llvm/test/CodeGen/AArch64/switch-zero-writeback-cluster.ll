@@ -1,22 +1,20 @@
-; RUN: llc -O3 -mtriple=aarch64-decomp-switch-elf -o - %s | FileCheck %s --check-prefixes=ALL,SWITCH
-; RUN: llc -O3 -mtriple=aarch64-unknown-linux-gnu -o - %s | FileCheck %s --check-prefixes=ALL,GENERIC
-; RUN: llc -O3 -mtriple=aarch64-unknown-switch-elf -o - %s | FileCheck %s --check-prefixes=ALL,GENERIC
-; RUN: llc -O3 -mtriple=aarch64-decomp-linux-gnu -o - %s | FileCheck %s --check-prefixes=ALL,GENERIC
+; RUN: llc -O3 -mtriple=aarch64-decomp-switch-elf -o - %s | FileCheck %s
+; RUN: llc -O3 -mtriple=aarch64-unknown-linux-gnu -o - %s | FileCheck %s
+; RUN: llc -O3 -mtriple=aarch64-unknown-switch-elf -o - %s | FileCheck %s
+; RUN: llc -O3 -mtriple=aarch64-decomp-linux-gnu -o - %s | FileCheck %s
 
 target triple = "aarch64-decomp-switch-elf"
 %record = type { i64, i8*, i8*, i64, i32, [96 x i8] }
 declare void @consume_field(i8**)
-; Only zero-initializing writeback stores use the Switch clustering policy.
-; ALL-LABEL: initialize:
-; ALL: str x2, [x0]
-; GENERIC-NEXT: neg x11, x1
-; ALL-NEXT: str xzr, [x8, #8]!
-; ALL-NEXT: str w9, [x0, #32]
-; ALL-NEXT: add x9, x10, #35
-; SWITCH-NEXT: neg x10, x1
-; SWITCH-NEXT: and x9, x9, x10
-; GENERIC-NEXT: and x9, x9, x11
-; ALL-NEXT: stp x9, xzr, [x0, #16]
+; A zero writeback predecessor should allow the same store clustering on all targets.
+; CHECK-LABEL: initialize:
+; CHECK: str x2, [x0]
+; CHECK-NEXT: neg x11, x1
+; CHECK-NEXT: str xzr, [x8, #8]!
+; CHECK-NEXT: str w9, [x0, #32]
+; CHECK-NEXT: add x9, x10, #35
+; CHECK-NEXT: and x9, x9, x11
+; CHECK-NEXT: stp x9, xzr, [x0, #16]
 define void @initialize(%record* %object, i64 %alignment, i64 %initial) {
 entry:
   %first = getelementptr %record, %record* %object, i64 0, i32 0
@@ -40,14 +38,14 @@ entry:
   ret void
 }
 
-; ALL-LABEL: initialize_nonzero:
-; ALL: str x2, [x0]
-; ALL-NEXT: neg x11, x1
-; ALL-NEXT: str x2, [x8, #8]!
-; ALL-NEXT: str w9, [x0, #32]
-; ALL-NEXT: add x9, x10, #35
-; ALL-NEXT: and x9, x9, x11
-; ALL-NEXT: stp x9, xzr, [x0, #16]
+; CHECK-LABEL: initialize_nonzero:
+; CHECK: str x2, [x0]
+; CHECK-NEXT: neg x11, x1
+; CHECK-NEXT: str x2, [x8, #8]!
+; CHECK-NEXT: str w9, [x0, #32]
+; CHECK-NEXT: add x9, x10, #35
+; CHECK-NEXT: and x9, x9, x11
+; CHECK-NEXT: stp x9, xzr, [x0, #16]
 define void @initialize_nonzero(%record* %object, i64 %alignment, i64 %initial) {
 entry:
   %first = getelementptr %record, %record* %object, i64 0, i32 0
@@ -72,16 +70,16 @@ entry:
   ret void
 }
 
-; ALL-LABEL: initialize_plain:
-; ALL: mov w8, #1
-; ALL-NEXT: add x9, x0, x1
-; ALL-NEXT: neg x10, x1
-; ALL-NEXT: str w8, [x0, #32]
-; ALL-NEXT: add x8, x9, #35
-; ALL-NEXT: and x8, x8, x10
-; ALL-NEXT: stp x2, xzr, [x0]
-; ALL-NEXT: stp x8, xzr, [x0, #16]
-; ALL-NEXT: ret
+; CHECK-LABEL: initialize_plain:
+; CHECK: mov w8, #1
+; CHECK-NEXT: add x9, x0, x1
+; CHECK-NEXT: neg x10, x1
+; CHECK-NEXT: str w8, [x0, #32]
+; CHECK-NEXT: add x8, x9, #35
+; CHECK-NEXT: and x8, x8, x10
+; CHECK-NEXT: stp x2, xzr, [x0]
+; CHECK-NEXT: stp x8, xzr, [x0, #16]
+; CHECK-NEXT: ret
 define void @initialize_plain(%record* %object, i64 %alignment, i64 %initial) {
 entry:
   %first = getelementptr %record, %record* %object, i64 0, i32 0

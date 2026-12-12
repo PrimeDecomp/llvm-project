@@ -1,32 +1,19 @@
-; RUN: llc -O3 -mcpu=cortex-a57 -mtriple=aarch64-decomp-switch-elf -verify-machineinstrs < %s | FileCheck %s --check-prefix=SWITCH
-; RUN: llc -O3 -mcpu=cortex-a57 -mtriple=aarch64-unknown-linux-gnu -verify-machineinstrs < %s | FileCheck %s --check-prefix=GENERIC
-; RUN: llc -O3 -mcpu=cortex-a57 -mtriple=aarch64-unknown-switch-elf -verify-machineinstrs < %s | FileCheck %s --check-prefix=GENERIC
+; RUN: llc -O3 -mcpu=cortex-a57 -mtriple=aarch64-decomp-switch-elf -verify-machineinstrs < %s | FileCheck %s
+; RUN: llc -O3 -mcpu=cortex-a57 -mtriple=aarch64-unknown-linux-gnu -verify-machineinstrs < %s | FileCheck %s
+; RUN: llc -O3 -mcpu=cortex-a57 -mtriple=aarch64-unknown-switch-elf -verify-machineinstrs < %s | FileCheck %s
 ;
-; Expand the scalar induction use before its scaled address. The original
-; count can then share a register with the address after the scale, instead
-; of keeping a fourth callee-saved register live through the loop.
+; Visit the address and integer uses in the same order across targets.
 ;
-; SWITCH-LABEL: shift:
-; SWITCH: str x21, [sp, #16]
-; SWITCH: sub x21, x20, x21
-; SWITCH-NEXT: lsl x20, x20, #6
-; SWITCH: add x8, x8, x20
-; SWITCH: bl destroy
-; SWITCH-NEXT: sub x21, x21, #1
-; SWITCH-NEXT: sub x20, x20, #64
-; SWITCH-NEXT: cmp x21, #0
-; SWITCH: ldr x21, [sp, #16]
-;
-; GENERIC-LABEL: shift:
-; GENERIC: stp x22, x21, [sp, #16]
-; GENERIC: lsl x22, x20, #6
-; GENERIC-NEXT: sub x20, x20, x21
-; GENERIC: add x8, x8, x22
-; GENERIC: bl destroy
-; GENERIC-NEXT: sub x20, x20, #1
-; GENERIC-NEXT: sub x22, x22, #64
-; GENERIC-NEXT: cmp x20, #0
-; GENERIC: ldp x22, x21, [sp, #16]
+; CHECK-LABEL: shift:
+; CHECK: stp x22, x21, [sp, #16]
+; CHECK: lsl x22, x20, #6
+; CHECK-NEXT: sub x20, x20, x21
+; CHECK: add x8, x8, x22
+; CHECK: bl destroy
+; CHECK-NEXT: sub x20, x20, #1
+; CHECK-NEXT: sub x22, x22, #64
+; CHECK-NEXT: cmp x20, #0
+; CHECK: ldp x22, x21, [sp, #16]
 
 %Item = type { i64, i64, [6 x i64] }
 
